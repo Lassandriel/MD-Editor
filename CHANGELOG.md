@@ -5,14 +5,17 @@ All notable changes to this project will be documented in this file.
 ## [1.2.2] - 2026-08-06
 
 ### Performance
-- **Startup ~40 % kleiner**: `html2pdf.bundle.min.js` (888 KB) wird nicht mehr beim Start geparst, sondern erst beim ersten „Als PDF exportieren"-Aufruf dynamisch nachgeladen.
-- **Kein weißer Flash mehr**: `BrowserWindow` startet mit `show: false` + `backgroundColor` und wird per `ready-to-show` eingeblendet. Wahrgenommene Startzeit deutlich kürzer.
-- **Parallele Lib-Loads**: `defer` auf allen Bibliotheks-Scripts im `<head>`, damit HTML-Parsing nicht mehr blockiert.
-- **Electron-Init schlanker**: `spellcheck: false` in `webPreferences` — spart das Laden der Dictionaries.
+- **Startup ~40 % lighter**: `html2pdf.bundle.min.js` (888 KB) is no longer parsed on startup — it's dynamically loaded on the first "Export to PDF" click instead.
+- **No more white flash on launch**: `BrowserWindow` now starts with `show: false` + `backgroundColor` and is revealed via `ready-to-show`. Noticeably shorter perceived startup time.
+- **Parallel lib loading**: Added `defer` to all library scripts in `<head>` so HTML parsing is no longer blocked.
+- **Leaner Electron init**: `spellcheck: false` in `webPreferences` — skips dictionary loading.
 
 ### Fixed
-- **Ruckeliges Tippen in großen Dokumenten**: `editor.getMarkdown()` wurde bei jedem Keystroke bis zu **dreimal** aufgerufen (Statusbar + Dirty-Check + Cursor). Jetzt in einen einzigen `requestAnimationFrame`-Tick gebündelt — max. ein `getMarkdown()` pro Frame.
-- **`updateCursorPos` unnötig teuer**: Rief `getMarkdown()` auch bei reinen Caret-Bewegungen auf. Wird jetzt nur noch geholt, wenn die Toast-UI-API den Offset-Modus zurückliefert (der es tatsächlich braucht).
+- **Typing lag in large documents**: `editor.getMarkdown()` was called up to **three times** per keystroke (statusbar + dirty check + cursor). Now bundled into a single `requestAnimationFrame` tick — at most one `getMarkdown()` per frame.
+- **`updateCursorPos` unnecessarily expensive**: Called `getMarkdown()` on pure caret moves too. It's now only fetched when the Toast UI API returns offset-mode selection (the only case that actually needs it).
+
+### Security
+- **npm audit fix**: Resolved 11 vulnerabilities (2 moderate, 9 high) in devDependencies (electron, electron-builder transitive chain: `brace-expansion`, `tar`, `undici`, `app-builder-lib`). No runtime risk to end users — the electron advisories require custom protocols or sandboxed iframes, which this app does not use. Kept within existing semver ranges (electron 41.10.4, electron-builder 26.15.3).
 
 ---
 
