@@ -32,7 +32,10 @@ const translations = {
         'pdf-missing': 'PDF-Export nicht verfügbar (html2pdf nicht geladen).',
         'menu-recent': 'Zuletzt geöffnet',
         'menu-no-recent': 'Keine letzten Dateien',
-        'menu-clear-recent': 'Verlauf löschen'
+        'menu-clear-recent': 'Verlauf löschen',
+        'menu-focus-mode': 'Fokus-Modus',
+        'menu-autosave': 'Automatisch speichern',
+        'autosave-hint': 'Auto-Speichern nur möglich, wenn die Datei mindestens einmal gespeichert wurde.'
     },
     en: {
         'menu-file': 'File',
@@ -60,7 +63,10 @@ const translations = {
         'pdf-missing': 'PDF export unavailable (html2pdf not loaded).',
         'menu-recent': 'Recent Files',
         'menu-no-recent': 'No recent files',
-        'menu-clear-recent': 'Clear Recent Files'
+        'menu-clear-recent': 'Clear Recent Files',
+        'menu-focus-mode': 'Focus Mode',
+        'menu-autosave': 'Auto-Save',
+        'autosave-hint': 'Auto-Save only works after the file has been saved at least once.'
     }
 };
 
@@ -434,6 +440,17 @@ window.addEventListener('DOMContentLoaded', () => {
         if (e.key === 'F11') {
             e.preventDefault();
             toggleFullscreen();
+            return;
+        }
+        // Focus Mode: Ctrl+Shift+F (Enter) / Esc (Exit)
+        if (ctrl && e.shiftKey && e.key.toLowerCase() === 'f') {
+            e.preventDefault();
+            toggleFocusMode();
+            return;
+        }
+        if (e.key === 'Escape' && document.body.classList.contains('focus-mode')) {
+            e.preventDefault();
+            toggleFocusMode();
         }
     });
     document.getElementById('menu-clear').addEventListener('click', () => {
@@ -445,6 +462,8 @@ window.addEventListener('DOMContentLoaded', () => {
     });
     document.getElementById('menu-toggle-theme').addEventListener('click', toggleTheme);
     document.getElementById('menu-fullscreen').addEventListener('click', toggleFullscreen);
+    document.getElementById('menu-focus-mode').addEventListener('click', toggleFocusMode);
+    document.getElementById('menu-autosave').addEventListener('click', toggleAutoSave);
     document.getElementById('menu-export-pdf').addEventListener('click', exportToPDF);
     document.getElementById('recent-clear').addEventListener('click', () => {
         localStorage.removeItem('md-editor-recent');
@@ -514,6 +533,61 @@ window.addEventListener('DOMContentLoaded', () => {
         const el = document.querySelector('.editor-container');
         if (!document.fullscreenElement) el.requestFullscreen();
         else document.exitFullscreen();
+    }
+
+    // === Focus Mode ===
+    // Blendet Header, Menü und Statusbar aus; nur Editor bleibt sichtbar.
+    // Wird NICHT persistiert — soll bewusst pro Session entschieden werden.
+    function toggleFocusMode() {
+        document.body.classList.toggle('focus-mode');
+    }
+
+    // === Auto-Save ===
+    // Alle 60 s speichern, wenn:
+    //  - Electron-Modus
+    //  - Datei bereits einen Pfad hat (kein SaveDialog beim Auto-Save)
+    //  - Dirty
+    // Silent — Fehler landen in der Konsole, kein Alert.
+    const AUTOSAVE_INTERVAL_MS = 60_000;
+    let autoSaveTimer = null;
+    let autoSaveEnabled = localStorage.getItem('md-editor-autosave') !== '0'; // Default: an
+
+    function updateAutoSaveCheck() {
+        const check = document.getElementById('autosave-check');
+        if (check) check.style.visibility = autoSaveEnabled ? 'visible' : 'hidden';
+    }
+
+    async function autoSaveTick() {
+        if (!autoSaveEnabled) return;
+        if (!window.electronAPI) return;
+        if (!currentFilePath) return; // erst nach erstem manuellen Save
+        if (!isDirty) return;
+        try {
+            const res = await window.electronAPI.writeFile(currentFilePath, editor.getMarkdown());
+            if (res.ok) markSaved();
+            else console.warn('Auto-Save fehlgeschlagen:', res.error);
+        } catch (err) {
+            console.warn('Auto-Save-Ausnahme:', err);
+        }
+    }
+
+    function startAutoSaveTimer() {
+        if (autoSaveTimer) clearInterval(autoSaveTimer);
+        autoSaveTimer = setInterval(autoSaveTick, AUTOSAVE_INTERVAL_MS);
+    }
+
+    function toggleAutoSave() {
+        autoSaveEnabled = !autoSaveEnabled;
+        localStorage.setItem('md-editor-autosave', autoSaveEnabled ? '1' : '0');
+        updateAutoSaveCheck();
+    }
+
+    // Menü-Item nur in Electron sinnvoll (Web hat keinen persistenten Pfad)
+    if (window.electronAPI) {
+        updateAutoSaveCheck();
+        startAutoSaveTimer();
+    } else {
+        document.getElementById('menu-autosave').style.display = 'none';
     }
 
     // html2pdf wird erst beim ersten Export nachgeladen (~888 KB weg vom Startup)

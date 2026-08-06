@@ -502,3 +502,24 @@ body.is-electron .web-only { display: none; }
 .recent-file-item:hover .recent-file-dir {
     color: white;
 }
+
+/* === Focus Mode === */
+/* Blendet alles außer dem Editor aus. Verlassen mit Ctrl+Shift+F oder Esc. */
+body.focus-mode .window-header,
+body.focus-mode .menu-bar,
+body.focus-mode .status-bar {
+    display: none;
+}
+body.focus-mode .editor-container {
+    height: 100vh;
+}
+
+/* === Auto-Save Menü-Check === */
+.menu-bar .dropdown > div .check {
+    display: inline-block;
+    width: 14px;
+    margin-right: 4px;
+    text-align: center;
+    color: var(--accent-color);
+    font-weight: bold;
+}

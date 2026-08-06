@@ -4,12 +4,12 @@ This document is a collection of features and improvements for the **MD Editor**
 
 ## 🛠️ Features
 
-* [ ] **Auto-save**: Automatically save the file every few minutes to prevent data loss.
+* [x] **Auto-save**: Automatically save the file every few minutes to prevent data loss. *(v1.3.0)*
 * [ ] **More Languages**: Spanish, french.
 * [ ] **Cloud Sync**: Sync files with GitHub, Google Drive, or Dropbox.
 * [ ] **Sidebar File Explorer**: Browse your local markdown files directly within the app.
 * [ ] **Custom Themes**: Allow users to create and load their own CSS themes.
-* [ ] **Focus Mode**: A distraction-free mode that hides all UI elements except the editor.
+* [x] **Focus Mode**: A distraction-free mode that hides all UI elements except the editor. *(v1.3.0)*
 * [ ] **Typewriter Mode**: Keeps the current line centered on the screen.
 * [ ] **Vim Mode**: Add Vim keybindings for power users.
 * [ ] **Collaboration**: Real-time editing with multiple people (WebSockets).

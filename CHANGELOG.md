@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.3.0] - 2026-08-06
+
+### Added
+- **Auto-Save** (Electron only): Automatically saves the current document every 60 seconds if it has an existing file path and unsaved changes. Runs silently in the background — no dialogs, errors are logged to the console. Toggle under `View → Auto-Save` (persisted in localStorage, default on). Files never saved manually still require the first `Save` to establish a path.
+- **Focus Mode**: Hides the window header, menu bar, and status bar — only the editor remains. Toggle via `View → Focus Mode`, shortcut `Ctrl+Shift+F`, or exit with `Esc`. State is intentionally not persisted (per-session decision).
+
+---
+
 ## [1.2.2] - 2026-08-06
 
 ### Performance
