@@ -80,12 +80,34 @@ function setLanguage(lang) {
     updateTitle();
 }
 
-function updateStatusBar() {
+function updateStatusBar(cachedText) {
     if (!editor) return;
-    const text = editor.getMarkdown();
-    const words = text.trim() ? text.trim().split(/\s+/).length : 0;
-    const chars = text.length;
-    document.getElementById('word-count').textContent = t('status-counts')(words, chars);
+    const text = cachedText != null ? cachedText : editor.getMarkdown();
+    const trimmed = text.trim();
+    const words = trimmed ? trimmed.split(/\s+/).length : 0;
+    document.getElementById('word-count').textContent = t('status-counts')(words, text.length);
+}
+
+// Ein einziger rAF-Tick pro Event-Sturm — nur EIN getMarkdown() pro Frame.
+let _statusScheduled = false;
+let _statusIncludesContent = false;
+function scheduleStatusUpdate(contentChanged) {
+    if (contentChanged) _statusIncludesContent = true;
+    if (_statusScheduled) return;
+    _statusScheduled = true;
+    requestAnimationFrame(() => {
+        _statusScheduled = false;
+        const includeContent = _statusIncludesContent;
+        _statusIncludesContent = false;
+        if (!editor) return;
+        // getMarkdown nur EINMAL pro Frame
+        const md = includeContent ? editor.getMarkdown() : null;
+        if (includeContent) {
+            updateStatusBar(md);
+            markDirtyFromText(md);
+        }
+        updateCursorPos(md);
+    });
 }
 
 function updateTitle() {
@@ -97,7 +119,10 @@ function updateTitle() {
 
 function markDirty() {
     if (!editor) return;
-    const dirty = editor.getMarkdown() !== savedSnapshot;
+    markDirtyFromText(editor.getMarkdown());
+}
+function markDirtyFromText(text) {
+    const dirty = text !== savedSnapshot;
     if (dirty !== isDirty) {
         isDirty = dirty;
         window.mdEditorIsDirty = dirty; // für Electron-Close-Handler im Main-Prozess lesbar
@@ -150,9 +175,10 @@ window.addEventListener('DOMContentLoaded', () => {
             theme,
             language: lang === 'de' ? 'de-DE' : 'en-US',
             events: {
-                change: () => { updateStatusBar(); markDirty(); updateCursorPos(); },
-                caretChange: () => updateCursorPos(),
-                focus: () => updateCursorPos()
+                // Getippt wird viel — Status/Dirty/Cursor gebündelt und gedrosselt
+                change: () => scheduleStatusUpdate(true),
+                caretChange: () => scheduleStatusUpdate(false),
+                focus: () => scheduleStatusUpdate(false)
             }
         });
         if (theme === 'dark') el.classList.add('toastui-editor-dark');
@@ -195,17 +221,18 @@ window.addEventListener('DOMContentLoaded', () => {
         if (isDirty) { e.preventDefault(); e.returnValue = ''; }
     });
 
-    function updateCursorPos() {
+    function updateCursorPos(cachedMd) {
         const el = document.getElementById('cursor-pos');
         if (!el || !editor) return;
         try {
-            const md = editor.getMarkdown();
             // Toast UI: getSelection() liefert je nach Modus [start, end] mit {line,ch} oder Offsets
             const sel = editor.getSelection();
             let line = 1, col = 1;
             if (Array.isArray(sel) && sel.length) {
                 const s = sel[0];
                 if (typeof s === 'number') {
+                    // getMarkdown nur, wenn wirklich gebraucht (Offset-Modus)
+                    const md = cachedMd != null ? cachedMd : editor.getMarkdown();
                     const upto = md.slice(0, s);
                     const lines = upto.split('\n');
                     line = lines.length;
@@ -489,7 +516,24 @@ window.addEventListener('DOMContentLoaded', () => {
         else document.exitFullscreen();
     }
 
+    // html2pdf wird erst beim ersten Export nachgeladen (~888 KB weg vom Startup)
+    let _html2pdfLoading = null;
+    function ensureHtml2Pdf() {
+        if (typeof html2pdf !== 'undefined') return Promise.resolve();
+        if (_html2pdfLoading) return _html2pdfLoading;
+        _html2pdfLoading = new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = 'lib/html2pdf.bundle.min.js';
+            s.onload  = () => resolve();
+            s.onerror = () => { _html2pdfLoading = null; reject(new Error('html2pdf konnte nicht geladen werden')); };
+            document.head.appendChild(s);
+        });
+        return _html2pdfLoading;
+    }
+
     async function exportToPDF() {
+        try { await ensureHtml2Pdf(); }
+        catch { alert(t('pdf-missing')); return; }
         if (typeof html2pdf === 'undefined') { alert(t('pdf-missing')); return; }
         const renderArea = document.getElementById('pdf-render-area');
         renderArea.innerHTML = editor.getHTML();

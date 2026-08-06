@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.2.2] - 2026-08-06
+
+### Performance
+- **Startup ~40 % kleiner**: `html2pdf.bundle.min.js` (888 KB) wird nicht mehr beim Start geparst, sondern erst beim ersten „Als PDF exportieren"-Aufruf dynamisch nachgeladen.
+- **Kein weißer Flash mehr**: `BrowserWindow` startet mit `show: false` + `backgroundColor` und wird per `ready-to-show` eingeblendet. Wahrgenommene Startzeit deutlich kürzer.
+- **Parallele Lib-Loads**: `defer` auf allen Bibliotheks-Scripts im `<head>`, damit HTML-Parsing nicht mehr blockiert.
+- **Electron-Init schlanker**: `spellcheck: false` in `webPreferences` — spart das Laden der Dictionaries.
+
+### Fixed
+- **Ruckeliges Tippen in großen Dokumenten**: `editor.getMarkdown()` wurde bei jedem Keystroke bis zu **dreimal** aufgerufen (Statusbar + Dirty-Check + Cursor). Jetzt in einen einzigen `requestAnimationFrame`-Tick gebündelt — max. ein `getMarkdown()` pro Frame.
+- **`updateCursorPos` unnötig teuer**: Rief `getMarkdown()` auch bei reinen Caret-Bewegungen auf. Wird jetzt nur noch geholt, wenn die Toast-UI-API den Offset-Modus zurückliefert (der es tatsächlich braucht).
+
+---
+
 ## [1.2.1] - 2026-07-01
 
 ### Fixed

@@ -36,14 +36,19 @@ function createWindow() {
         width: 1200,
         height: 800,
         frame: false, // Custom frame for Windows-look
+        show: false,                 // Erst zeigen, wenn Inhalt bereit → kein weißer Flash
+        backgroundColor: '#1e1e1e',  // Dark-Default; verhindert Weiß beim ersten Frame
         icon: path.join(__dirname, 'public/logo.png'),
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
             contextIsolation: true,
-            nodeIntegration: false
+            nodeIntegration: false,
+            spellcheck: false,       // spart Init-Zeit
+            backgroundThrottling: false
         }
     });
 
+    mainWindow.once('ready-to-show', () => mainWindow.show());
     mainWindow.loadFile('index.html');
 
     const filePath = findFileArg(process.argv);
