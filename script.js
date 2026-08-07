@@ -148,8 +148,46 @@ function confirmDiscardIfDirty() {
     return confirm(t('confirm-discard'));
 }
 
+// Optionale Assets werden erst geladen, wenn sie gebraucht werden.
+// Spart Startup-Zeit im Default-Fall (English, Dark).
+function loadStylesheetOnce(href, id) {
+    if (document.getElementById(id)) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+        const link = document.createElement('link');
+        link.id = id;
+        link.rel = 'stylesheet';
+        link.href = href;
+        link.onload  = () => resolve();
+        link.onerror = () => reject(new Error('CSS load failed: ' + href));
+        document.head.appendChild(link);
+    });
+}
+function loadScriptOnce(src, id) {
+    if (document.getElementById(id)) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.id = id;
+        s.src = src;
+        s.onload  = () => resolve();
+        s.onerror = () => reject(new Error('JS load failed: ' + src));
+        document.head.appendChild(s);
+    });
+}
+function removeStylesheet(id) {
+    const el = document.getElementById(id);
+    if (el) el.remove();
+}
+async function ensureThemeCss(theme) {
+    if (theme === 'dark') await loadStylesheetOnce('lib/toastui-editor-dark.min.css', 'css-toastui-dark');
+    else removeStylesheet('css-toastui-dark');
+}
+async function ensureLangPack(lang) {
+    if (lang === 'de') await loadScriptOnce('lib/de-de.js', 'js-toastui-de');
+    // en-US ist Toast UIs Default und braucht keinen Pack
+}
+
 // Initialisierung erst wenn DOM bereit
-window.addEventListener('DOMContentLoaded', () => {
+window.addEventListener('DOMContentLoaded', async () => {
     // 1. Sicherheits-Check für Bibliotheken
     if (typeof toastui === 'undefined' || !toastui.Editor) {
         alert("Kritischer Fehler: Die Editor-Bibliothek wurde nicht geladen.");
@@ -193,7 +231,9 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     // 3. Editor-Initialisierung
+    //    Vorher nur die tatsächlich benötigten Assets laden (Dark-CSS, DE-Sprachpack).
     try {
+        await Promise.all([ensureThemeCss(savedTheme), ensureLangPack(savedLang)]);
         editor = buildEditor(savedTheme, savedLang, '');
         const overlay = document.getElementById('loading-overlay');
         if (overlay) overlay.classList.add('hidden');
@@ -474,8 +514,9 @@ window.addEventListener('DOMContentLoaded', () => {
     // Initiales Befüllen der Zuletzt-geöffnet-Liste (Dateien aus vorheriger Session)
     if (window.electronAPI) updateRecentFilesMenu();
     
-    function switchLanguage(lang) {
+    async function switchLanguage(lang) {
         if (lang === currentLang) return;
+        try { await ensureLangPack(lang); } catch (e) { console.warn(e); }
         const md = editor.getMarkdown();
         const theme = document.body.getAttribute('data-theme') || 'dark';
         const prevSnapshot = savedSnapshot; // letzter gespeicherter Stand sichern
@@ -510,9 +551,10 @@ window.addEventListener('DOMContentLoaded', () => {
         if (e.target === aboutModal) aboutModal.style.display = 'none';
     });
 
-    function toggleTheme() {
+    async function toggleTheme() {
         const currentTheme = document.body.getAttribute('data-theme');
         const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+        try { await ensureThemeCss(newTheme); } catch (e) { console.warn(e); }
         document.body.setAttribute('data-theme', newTheme);
         localStorage.setItem('md-editor-theme', newTheme);
         const md = editor.getMarkdown();

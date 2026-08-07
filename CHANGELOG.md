@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.3.1] - 2026-08-06
+
+### Performance
+- **Removed dead vendored libs**: `toastui-editor-plugin-color-syntax` (JS+CSS ~13 KB) and its dependency `tui-color-picker` (JS+CSS ~40 KB) were loaded on every startup but never activated (no `plugins:` in the Editor constructor). Also removed a stray `toastui-editor-all.min.js` which was actually a 404 HTML page saved as `.js`. Total: ~52 KB less parsed on **every** startup.
+- **Dark theme CSS loaded on demand**: `toastui-editor-dark.min.css` (16 KB) is now only fetched when the dark theme is active — Light-mode users save 16 KB parse time.
+- **German language pack loaded on demand**: `lib/de-de.js` (6 KB) is only loaded when the UI is switched to German (English is Toast UI's default and needs no pack).
+- **V8 code cache enabled**: `webPreferences.v8CacheOptions: 'code'` — Electron caches compiled JS between launches, making the second+ start noticeably faster.
+- **Removed unused Fira Code font**: The `@font-face` declared `Fira Code` but `--font-mono` was never applied to any element. Dropped the declaration and the 175 KB `firacode.ttf` from the ASAR.
+
+---
+
 ## [1.3.0] - 2026-08-06
 
 ### Added

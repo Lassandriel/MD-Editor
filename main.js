@@ -44,7 +44,8 @@ function createWindow() {
             contextIsolation: true,
             nodeIntegration: false,
             spellcheck: false,       // spart Init-Zeit
-            backgroundThrottling: false
+            backgroundThrottling: false,
+            v8CacheOptions: 'code'   // Cached kompilierten JS-Code → schnellerer 2. Start
         }
     });
 
