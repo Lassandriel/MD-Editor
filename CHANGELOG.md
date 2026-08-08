@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.2] - 2026-08-08
+
+### Changed
+- **Uninstaller now cleans up the "Explorer → New → Markdown" registry entries**. The runtime toggle (v1.4.x) writes `ShellNew` subkeys under `HKCU\Software\Classes\.md` and `HKCU\Software\Classes\Markdown File` — these were previously left behind after uninstall because the installer never knew about them. Added `build/installer.nsh` with a `customUnInstall` hook that removes both keys. Combined with the existing `deleteAppDataOnUninstall: true` (removes `%APPDATA%\md-editor` — LocalStorage, V8 cache, recent files), an uninstall now truly leaves no MD-Editor trace. **User `.md`/`.txt` files are never touched.**
+
+---
+
 ## [1.4.1] - 2026-08-08
 
 ### Fixed
