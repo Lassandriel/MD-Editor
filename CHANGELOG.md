@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.0] - 2026-08-08
+
+### Added
+- **Windows Explorer "New → Markdown" toggle**: Optional entry in the desktop/folder right-click *New* submenu that creates an empty `.md` file. Enable via `View → Explorer "New → Markdown"`. Writes to `HKCU\Software\Classes\.md\ShellNew\NullFile` — no admin rights required, per-user only. The menu check reflects the live registry state, so external changes stay honest. On first activation per session, a hint appears in case the entry needs an Explorer restart to show up.
+
+---
+
 ## [1.3.1] - 2026-08-06
 
 ### Performance

@@ -35,7 +35,10 @@ const translations = {
         'menu-clear-recent': 'Verlauf löschen',
         'menu-focus-mode': 'Fokus-Modus',
         'menu-autosave': 'Automatisch speichern',
-        'autosave-hint': 'Auto-Speichern nur möglich, wenn die Datei mindestens einmal gespeichert wurde.'
+        'autosave-hint': 'Auto-Speichern nur möglich, wenn die Datei mindestens einmal gespeichert wurde.',
+        'menu-shellnew-md': 'Explorer „Neu → Markdown"',
+        'shellnew-md-err': 'Registry-Änderung fehlgeschlagen: ',
+        'shellnew-md-hint': 'Der neue Eintrag erscheint sofort. Falls nicht: Explorer neu starten (Task-Manager → Explorer neu starten) oder einmal an- und abmelden.'
     },
     en: {
         'menu-file': 'File',
@@ -66,7 +69,10 @@ const translations = {
         'menu-clear-recent': 'Clear Recent Files',
         'menu-focus-mode': 'Focus Mode',
         'menu-autosave': 'Auto-Save',
-        'autosave-hint': 'Auto-Save only works after the file has been saved at least once.'
+        'autosave-hint': 'Auto-Save only works after the file has been saved at least once.',
+        'menu-shellnew-md': 'Explorer "New → Markdown"',
+        'shellnew-md-err': 'Registry update failed: ',
+        'shellnew-md-hint': 'The new entry usually appears immediately. If not: restart Explorer (Task Manager → Restart Explorer) or sign out and back in.'
     }
 };
 
@@ -630,6 +636,42 @@ window.addEventListener('DOMContentLoaded', async () => {
         startAutoSaveTimer();
     } else {
         document.getElementById('menu-autosave').style.display = 'none';
+    }
+
+    // === Windows Explorer „Neu → Markdown" Toggle ===
+    // Status kommt live aus der Registry — kein localStorage-Mirror, weil der Nutzer
+    // die Registry auch anderweitig ändern könnte. Der Menü-Haken bleibt so ehrlich.
+    const shellNewMenuEl  = document.getElementById('menu-shellnew-md');
+    const shellNewCheckEl = document.getElementById('shellnew-md-check');
+    function setShellNewCheck(on) {
+        if (shellNewCheckEl) shellNewCheckEl.style.visibility = on ? 'visible' : 'hidden';
+    }
+    async function refreshShellNewStatus() {
+        if (!window.electronAPI || !window.electronAPI.shellNewMdStatus) return;
+        try {
+            const res = await window.electronAPI.shellNewMdStatus();
+            if (!res.supported) { shellNewMenuEl.style.display = 'none'; return; }
+            setShellNewCheck(!!res.enabled);
+        } catch { /* leise — Menü bleibt sichtbar, Haken evtl. falsch */ }
+    }
+    async function toggleShellNewMd() {
+        if (!window.electronAPI || !window.electronAPI.shellNewMdSet) return;
+        const cur = await window.electronAPI.shellNewMdStatus();
+        const next = !cur.enabled;
+        const res = await window.electronAPI.shellNewMdSet(next);
+        if (!res.ok) { alert(t('shellnew-md-err') + res.error); return; }
+        setShellNewCheck(next);
+        // Beim Einschalten einmal den Explorer-Refresh-Hinweis zeigen — nur beim ERSTEN Aktivieren pro Session.
+        if (next && !sessionStorage.getItem('md-editor-shellnew-hinted')) {
+            sessionStorage.setItem('md-editor-shellnew-hinted', '1');
+            alert(t('shellnew-md-hint'));
+        }
+    }
+    if (window.electronAPI) {
+        shellNewMenuEl.addEventListener('click', toggleShellNewMd);
+        refreshShellNewStatus();
+    } else {
+        shellNewMenuEl.style.display = 'none';
     }
 
     // html2pdf wird erst beim ersten Export nachgeladen (~888 KB weg vom Startup)

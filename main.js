@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const path = require('path');
 const fs = require('fs/promises');
 const fsSync = require('fs');
+const { spawn } = require('child_process');
 
 let mainWindow;
 let closeApproved = false;
@@ -130,4 +131,44 @@ ipcMain.handle('show-open-dialog', async () => {
         properties: ['openFile'],
         filters: [{ name: 'Markdown', extensions: ['md'] }, { name: 'Text', extensions: ['txt'] }]
     });
+});
+
+// === Windows-Kontextmenü „Neu → Markdown-Datei" ===
+// Registry-Key HKCU\Software\Classes\.md\ShellNew mit NullFile="" reicht.
+// Läuft unter HKCU → kein Admin nötig, wirkt nur für den aktuellen User.
+function runReg(args) {
+    return new Promise((resolve, reject) => {
+        if (process.platform !== 'win32') return reject(new Error('Nur unter Windows verfügbar'));
+        const p = spawn('reg.exe', args, { windowsHide: true });
+        let stderr = '';
+        p.stderr.on('data', d => stderr += d.toString());
+        p.on('error', reject);
+        p.on('close', code => code === 0 ? resolve() : reject(new Error(stderr.trim() || `reg.exe exit ${code}`)));
+    });
+}
+
+ipcMain.handle('shellnew-md-status', async () => {
+    if (process.platform !== 'win32') return { ok: true, enabled: false, supported: false };
+    try {
+        await runReg(['query', 'HKCU\\Software\\Classes\\.md\\ShellNew', '/v', 'NullFile']);
+        return { ok: true, enabled: true, supported: true };
+    } catch {
+        return { ok: true, enabled: false, supported: true };
+    }
+});
+
+ipcMain.handle('shellnew-md-set', async (_event, enabled) => {
+    if (process.platform !== 'win32') return { ok: false, error: 'Nur unter Windows verfügbar' };
+    try {
+        if (enabled) {
+            // /d "" wird von reg.exe akzeptiert (leerer REG_SZ) — genau was ShellNew erwartet
+            await runReg(['add', 'HKCU\\Software\\Classes\\.md\\ShellNew', '/v', 'NullFile', '/t', 'REG_SZ', '/d', '', '/f']);
+        } else {
+            // Nur ShellNew-Key löschen, NICHT die ganze .md-Assoziation
+            await runReg(['delete', 'HKCU\\Software\\Classes\\.md\\ShellNew', '/f']);
+        }
+        return { ok: true };
+    } catch (err) {
+        return { ok: false, error: err.message };
+    }
 });

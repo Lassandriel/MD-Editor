@@ -9,5 +9,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     minimize: () => ipcRenderer.send('window-min'),
     maximize: () => ipcRenderer.send('window-max'),
     close: () => ipcRenderer.send('window-close'),
-    openExternal: (url) => ipcRenderer.send('open-external', url)
+    openExternal: (url) => ipcRenderer.send('open-external', url),
+    shellNewMdStatus: () => ipcRenderer.invoke('shellnew-md-status'),
+    shellNewMdSet: (enabled) => ipcRenderer.invoke('shellnew-md-set', enabled)
 });
