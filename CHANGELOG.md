@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.1] - 2026-08-08
+
+### Fixed
+- **Explorer "New → Markdown" entry stayed hidden**: The v1.4.0 toggle only wrote `ShellNew` under the extension key, but Windows 10/11 also requires the file class to have a non-empty *friendly name* (used as the menu label — empty means the entry is silently skipped) and, on some builds, its own `ShellNew` subkey. The toggle now writes all three: `HKCU\Software\Classes\.md\ShellNew\NullFile`, `HKCU\Software\Classes\Markdown File\` (Default) = `"Markdown-Datei"`, and `HKCU\Software\Classes\Markdown File\ShellNew\NullFile`.
+- **Change now visible immediately**: Broadcasts `SHChangeNotify(SHCNE_ASSOCCHANGED)` after the registry edit, so Explorer picks up the new entry without needing a restart or sign-out.
+
+---
+
 ## [1.4.0] - 2026-08-08
 
 ### Added

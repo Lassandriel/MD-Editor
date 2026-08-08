@@ -38,7 +38,7 @@ const translations = {
         'autosave-hint': 'Auto-Speichern nur möglich, wenn die Datei mindestens einmal gespeichert wurde.',
         'menu-shellnew-md': 'Explorer „Neu → Markdown"',
         'shellnew-md-err': 'Registry-Änderung fehlgeschlagen: ',
-        'shellnew-md-hint': 'Der neue Eintrag erscheint sofort. Falls nicht: Explorer neu starten (Task-Manager → Explorer neu starten) oder einmal an- und abmelden.'
+        'shellnew-md-hint': 'Explorer wurde benachrichtigt — der Eintrag sollte sofort verfügbar sein. Falls nicht: Task-Manager → Explorer neu starten.'
     },
     en: {
         'menu-file': 'File',
@@ -72,7 +72,7 @@ const translations = {
         'autosave-hint': 'Auto-Save only works after the file has been saved at least once.',
         'menu-shellnew-md': 'Explorer "New → Markdown"',
         'shellnew-md-err': 'Registry update failed: ',
-        'shellnew-md-hint': 'The new entry usually appears immediately. If not: restart Explorer (Task Manager → Restart Explorer) or sign out and back in.'
+        'shellnew-md-hint': 'Explorer was notified — the entry should be available immediately. If not: Task Manager → Restart Explorer.'
     }
 };
 

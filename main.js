@@ -134,8 +134,17 @@ ipcMain.handle('show-open-dialog', async () => {
 });
 
 // === Windows-Kontextmenü „Neu → Markdown-Datei" ===
-// Registry-Key HKCU\Software\Classes\.md\ShellNew mit NullFile="" reicht.
-// Läuft unter HKCU → kein Admin nötig, wirkt nur für den aktuellen User.
+// Damit der Eintrag wirklich erscheint, brauchen wir DREI Sachen:
+//   1) ShellNew unter der Extension (.md) — Standard-Trigger
+//   2) ShellNew unter der Klasse (Markdown File) — manche Windows-Builds prüfen hier
+//   3) Friendly-Name auf der Klasse — leer bedeutet: „Neu"-Menü blendet den Eintrag stumm aus
+// Dazu noch SHChangeNotify(SHCNE_ASSOCCHANGED) broadcasten, damit Explorer
+// nicht erst nach Session-Logout aufwacht.
+// Alles unter HKCU → kein Admin nötig, gilt nur für den aktuellen User.
+const MD_EXT_SHELLNEW_KEY   = 'HKCU\\Software\\Classes\\.md\\ShellNew';
+const MD_CLASS_KEY          = 'HKCU\\Software\\Classes\\Markdown File';
+const MD_CLASS_SHELLNEW_KEY = 'HKCU\\Software\\Classes\\Markdown File\\ShellNew';
+
 function runReg(args) {
     return new Promise((resolve, reject) => {
         if (process.platform !== 'win32') return reject(new Error('Nur unter Windows verfügbar'));
@@ -147,10 +156,25 @@ function runReg(args) {
     });
 }
 
+// Sagt Explorer Bescheid, dass Dateiassoziationen sich geändert haben — kein Reboot nötig.
+function notifyShellAssocChanged() {
+    return new Promise((resolve) => {
+        if (process.platform !== 'win32') return resolve();
+        const ps = spawn('powershell.exe', [
+            '-NoProfile', '-NonInteractive', '-Command',
+            "Add-Type -MemberDefinition '[DllImport(\"shell32.dll\")]public static extern void SHChangeNotify(int e,int f,IntPtr a,IntPtr b);' -Name S -Namespace W -PassThru | Out-Null; [W.S]::SHChangeNotify(0x08000000,0,[IntPtr]::Zero,[IntPtr]::Zero)"
+        ], { windowsHide: true });
+        // Wir warten aufs Ende, ignorieren aber Fehler — der Toggle soll auch dann funktionieren,
+        // wenn PowerShell aus irgendeinem Grund nicht startet (Nutzer muss dann manuell Explorer neu starten).
+        ps.on('close', () => resolve());
+        ps.on('error', () => resolve());
+    });
+}
+
 ipcMain.handle('shellnew-md-status', async () => {
     if (process.platform !== 'win32') return { ok: true, enabled: false, supported: false };
     try {
-        await runReg(['query', 'HKCU\\Software\\Classes\\.md\\ShellNew', '/v', 'NullFile']);
+        await runReg(['query', MD_EXT_SHELLNEW_KEY, '/v', 'NullFile']);
         return { ok: true, enabled: true, supported: true };
     } catch {
         return { ok: true, enabled: false, supported: true };
@@ -161,12 +185,21 @@ ipcMain.handle('shellnew-md-set', async (_event, enabled) => {
     if (process.platform !== 'win32') return { ok: false, error: 'Nur unter Windows verfügbar' };
     try {
         if (enabled) {
-            // /d "" wird von reg.exe akzeptiert (leerer REG_SZ) — genau was ShellNew erwartet
-            await runReg(['add', 'HKCU\\Software\\Classes\\.md\\ShellNew', '/v', 'NullFile', '/t', 'REG_SZ', '/d', '', '/f']);
+            // 1) ShellNew unter der Extension — /d "" = leerer REG_SZ = NullFile-Signal
+            await runReg(['add', MD_EXT_SHELLNEW_KEY, '/v', 'NullFile', '/t', 'REG_SZ', '/d', '', '/f']);
+            // 2) Friendly-Name auf der Klasse — leer wäre = Eintrag unsichtbar im „Neu"-Menü
+            await runReg(['add', MD_CLASS_KEY, '/ve', '/t', 'REG_SZ', '/d', 'Markdown-Datei', '/f']);
+            // 3) ShellNew auch auf der Klasse — Fallback für Windows-Builds die dort suchen
+            await runReg(['add', MD_CLASS_SHELLNEW_KEY, '/v', 'NullFile', '/t', 'REG_SZ', '/d', '', '/f']);
         } else {
-            // Nur ShellNew-Key löschen, NICHT die ganze .md-Assoziation
-            await runReg(['delete', 'HKCU\\Software\\Classes\\.md\\ShellNew', '/f']);
+            // Nur die ShellNew-Einträge löschen; Klasse und Assoziation bleiben,
+            // damit .md weiterhin mit MD Editor öffnet.
+            // Fehler ignorieren, falls Keys gar nicht existieren.
+            await runReg(['delete', MD_EXT_SHELLNEW_KEY, '/f']).catch(() => {});
+            await runReg(['delete', MD_CLASS_SHELLNEW_KEY, '/f']).catch(() => {});
         }
+        // Explorer sofort benachrichtigen — sonst greift's erst nach Reboot
+        await notifyShellAssocChanged();
         return { ok: true };
     } catch (err) {
         return { ok: false, error: err.message };
