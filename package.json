@@ -39,12 +39,16 @@
       "!node_modules/*",
       "!IDEAS.md",
       "!README.md",
+      "!CLAUDE.md",
+      "!SPICKZETTEL.md",
+      "!DEPLOY.md",
       "!BUG_report.png",
       "!LICENSE",
       "!package-lock.json",
       "!public/MD Editor.png",
       "!.git/*",
-      "!.gitignore"
+      "!.gitignore",
+      "!.claude/*"
     ],
     "fileAssociations": [
       {
