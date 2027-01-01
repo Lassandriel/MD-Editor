@@ -43,6 +43,11 @@ Alles unter `HKCU` → kein Admin nötig, gilt nur für den aktuellen User.
 - `editor.getSelection()` liefert je nach Modus etwas anderes: Markdown `[[zeile, spalte], …]` (**schon ab 1 gezählt**), WYSIWYG ProseMirror-Positionen — das sind **keine** Offsets im Markdown-Text.
 - Deshalb liest `getLineAndColumn()` in `script.js` in beiden Modi direkt das ProseMirror-Dokument. Im WYSIWYG zählen sichtbare Zeilen, nicht Quelltextzeilen.
 
+## Tastenkürzel: Toast UI hat eigene (v1.4.3)
+
+- Toast UI belegt u. a. **Strg+S = durchstreichen** und **Strg+O = nummerierte Liste**. Ohne Gegenmaßnahme speichert Strg+S und schreibt zugleich `~~~~` in den Text.
+- Deshalb hört `script.js` in der Capture-Phase (`addEventListener(..., true)`) und ruft `stopPropagation()` auf. Neue App-Kürzel dort eintragen, dann gewinnen sie.
+
 ## Dead-Code-Fallen in `lib/` (v1.3.1)
 
 - `toastui-editor-plugin-color-syntax` + `tui-color-picker` waren geladen, aber im Editor-Konstruktor **nie als `plugins:` registriert**. ~52 KB toter Parse-Overhead.

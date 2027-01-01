@@ -474,7 +474,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('menu-undo').addEventListener('click', () => editor.exec('undo'));
     document.getElementById('menu-redo').addEventListener('click', () => editor.exec('redo'));
 
-    // Tastatur-Shortcuts
+    // Keyboard shortcuts. Capture phase + stopPropagation: Toast UI binds Ctrl+S to
+    // strikethrough and Ctrl+O to ordered list, which would otherwise change the text too.
     window.addEventListener('keydown', (e) => {
         const ctrl = e.ctrlKey || e.metaKey;
         if (ctrl && !e.shiftKey && !e.altKey) {
@@ -482,6 +483,7 @@ window.addEventListener('DOMContentLoaded', async () => {
             const map = { s: 'menu-save', o: 'menu-open', n: 'menu-new', p: 'menu-export-pdf' };
             if (map[key]) {
                 e.preventDefault();
+                e.stopPropagation();
                 document.getElementById(map[key]).click();
                 return;
             }
@@ -501,7 +503,7 @@ window.addEventListener('DOMContentLoaded', async () => {
             e.preventDefault();
             toggleFocusMode();
         }
-    });
+    }, true);
     document.getElementById('menu-clear').addEventListener('click', () => {
         if (!isDirty || confirm(t('confirm-discard'))) {
             editor.setMarkdown('');
@@ -531,8 +533,8 @@ window.addEventListener('DOMContentLoaded', async () => {
         const prevSnapshot = savedSnapshot; // letzter gespeicherter Stand sichern
         const wasDirty = isDirty;
         try { editor.destroy(); } catch {}
-        setLanguage(lang);
         editor = buildEditor(theme, lang, md);
+        setLanguage(lang); // after the rebuild: it reads text and cursor from the editor
         markSaved(); // setzt savedSnapshot = aktueller Inhalt
         if (wasDirty) {
             savedSnapshot = prevSnapshot; // korrekten Snapshot wiederherstellen

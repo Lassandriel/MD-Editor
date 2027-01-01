@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.3] - 2027-01-01
+
+### Fixed
+- **Ctrl+S could change the text**: Toast UI binds Ctrl+S to strikethrough, so saving also inserted `~~~~` in Markdown mode or struck through the current selection. Ctrl+O had the same problem with its ordered-list shortcut. The app's own shortcuts now run first and no longer reach the editor.
+- **Switching the language broke the editor**: The status bar was refreshed while the old editor was already destroyed, so the new one was never built. The editor is now rebuilt first.
+- **Line and column in the status bar** now follow the cursor in both modes.
+
+### Security
+- Updated Electron to 42 and the build tooling to close reported security alerts.
+
+---
+
 ## [1.4.2] - 2026-08-08
 
 ### Changed
