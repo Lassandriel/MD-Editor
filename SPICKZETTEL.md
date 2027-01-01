@@ -38,6 +38,11 @@ Alles unter `HKCU` → kein Admin nötig, gilt nur für den aktuellen User.
 - **Dark-Theme-CSS und `de-de.js` lazy laden** — nur wenn Theme/Sprache aktiv
 - Toast UI change/caret Events in **einen rAF-Tick bündeln** — `editor.getMarkdown()` ist teuer, max. 1× pro Frame reicht. Siehe `scheduleStatusUpdate()` in `script.js`.
 
+## Zeile/Spalte in der Statusleiste
+
+- `editor.getSelection()` liefert je nach Modus etwas anderes: Markdown `[[zeile, spalte], …]` (**schon ab 1 gezählt**), WYSIWYG ProseMirror-Positionen — das sind **keine** Offsets im Markdown-Text.
+- Deshalb liest `getLineAndColumn()` in `script.js` in beiden Modi direkt das ProseMirror-Dokument. Im WYSIWYG zählen sichtbare Zeilen, nicht Quelltextzeilen.
+
 ## Dead-Code-Fallen in `lib/` (v1.3.1)
 
 - `toastui-editor-plugin-color-syntax` + `tui-color-picker` waren geladen, aber im Editor-Konstruktor **nie als `plugins:` registriert**. ~52 KB toter Parse-Overhead.

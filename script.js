@@ -89,6 +89,7 @@ function setLanguage(lang) {
         if (typeof tbl[key] === 'string') el.textContent = tbl[key];
     });
     updateStatusBar();
+    updateCursorPos();
     updateTitle();
 }
 
@@ -98,6 +99,35 @@ function updateStatusBar(cachedText) {
     const trimmed = text.trim();
     const words = trimmed ? trimmed.split(/\s+/).length : 0;
     document.getElementById('word-count').textContent = t('status-counts')(words, text.length);
+}
+
+// Zeile/Spalte (ab 1) aus dem ProseMirror-Dokument, in beiden Modi.
+// Markdown: ein Absatz pro Quelltextzeile. WYSIWYG: gezählt wird, was man sieht
+// (Textblöcke, Umbrüche im Codeblock, Trennlinien; eine Tabellenzeile = eine Zeile).
+function getLineAndColumn(doc, pos) {
+    let line = 0, col = 1, sameRow = false;
+    doc.nodesBetween(0, pos + 1, (node, start, parent, index) => {
+        if (parent && parent.type.name === 'tableRow') sameRow = index > 0;
+        if (!node.isTextblock) {
+            if (node.isBlock && node.isLeaf) { line++; col = 1; }
+            return true;
+        }
+        const end = Math.max(0, Math.min(pos - start - 1, node.content.size));
+        // Bilder u. ä. zählen als ein Zeichen
+        const lines = node.textBetween(0, end, '\n', ' ').split('\n');
+        line += lines.length - (sameRow ? 1 : 0);
+        col = lines[lines.length - 1].length + 1;
+        sameRow = false;
+        return false;
+    });
+    return [Math.max(line, 1), col];
+}
+
+function updateCursorPos() {
+    if (!editor) return;
+    const { doc, selection } = editor.getCurrentModeEditor().view.state;
+    const [line, col] = getLineAndColumn(doc, selection.head);
+    document.getElementById('cursor-pos').textContent = t('status-cursor')(line, col);
 }
 
 // Ein einziger rAF-Tick pro Event-Sturm — nur EIN getMarkdown() pro Frame.
@@ -118,7 +148,7 @@ function scheduleStatusUpdate(contentChanged) {
             updateStatusBar(md);
             markDirtyFromText(md);
         }
-        updateCursorPos(md);
+        updateCursorPos();
     });
 }
 
@@ -272,33 +302,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     window.addEventListener('beforeunload', (e) => {
         if (isDirty) { e.preventDefault(); e.returnValue = ''; }
     });
-
-    function updateCursorPos(cachedMd) {
-        const el = document.getElementById('cursor-pos');
-        if (!el || !editor) return;
-        try {
-            // Toast UI: getSelection() liefert je nach Modus [start, end] mit {line,ch} oder Offsets
-            const sel = editor.getSelection();
-            let line = 1, col = 1;
-            if (Array.isArray(sel) && sel.length) {
-                const s = sel[0];
-                if (typeof s === 'number') {
-                    // getMarkdown nur, wenn wirklich gebraucht (Offset-Modus)
-                    const md = cachedMd != null ? cachedMd : editor.getMarkdown();
-                    const upto = md.slice(0, s);
-                    const lines = upto.split('\n');
-                    line = lines.length;
-                    col = lines[lines.length - 1].length + 1;
-                } else if (Array.isArray(s)) {
-                    line = s[0] + 1; col = s[1] + 1;
-                } else if (s && typeof s === 'object') {
-                    line = (s.line || 0) + 1;
-                    col = (s.ch || 0) + 1;
-                }
-            }
-            el.textContent = t('status-cursor')(line, col);
-        } catch { /* Toast UI API-Varianten — still bleiben statt fehlschlagen */ }
-    }
 
     async function loadFile(filePath) {
         if (!confirmDiscardIfDirty()) return;
