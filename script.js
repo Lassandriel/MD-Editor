@@ -3,6 +3,7 @@ let editor;
 let currentFilePath = null;
 let isDirty = false;
 let savedSnapshot = '';
+let fileEol = '\n'; // line ending of the open file; new documents use LF
 let currentLang = 'en';
 
 const translations = {
@@ -152,6 +153,18 @@ function scheduleStatusUpdate(contentChanged) {
     });
 }
 
+// The editor only works with LF. Remember what the file used (majority wins if mixed)
+// and restore it when saving.
+function detectEol(text) {
+    const crlf = (text.match(/\r\n/g) || []).length;
+    const lf = (text.match(/\n/g) || []).length - crlf;
+    return crlf > lf ? '\r\n' : '\n';
+}
+
+function getTextForSaving() {
+    return editor.getMarkdown().replace(/\r\n|\r|\n/g, fileEol);
+}
+
 function updateTitle() {
     const fileTitle = document.getElementById('file-title');
     if (!fileTitle) return;
@@ -258,6 +271,9 @@ window.addEventListener('DOMContentLoaded', async () => {
                 // Getippt wird viel — Status/Dirty/Cursor gebündelt und gedrosselt
                 change: () => scheduleStatusUpdate(true),
                 caretChange: () => scheduleStatusUpdate(false),
+                // Not via requestAnimationFrame: browsers throttle it in covered windows, which left
+                // the old line on screen. The microtask runs once the new mode has its cursor.
+                changeMode: () => queueMicrotask(updateCursorPos),
                 focus: () => scheduleStatusUpdate(false)
             }
         });
@@ -309,6 +325,7 @@ window.addEventListener('DOMContentLoaded', async () => {
             const res = await window.electronAPI.readFile(filePath);
             if (!res.ok) { alert(t('load-error') + res.error); return; }
             editor.setMarkdown(res.content);
+            fileEol = detectEol(res.content);
             currentFilePath = filePath;
             markSaved();
             addToRecentFiles(filePath);
@@ -338,6 +355,7 @@ window.addEventListener('DOMContentLoaded', async () => {
             const reader = new FileReader();
             reader.onload = (ev) => {
                 editor.setMarkdown(ev.target.result);
+                fileEol = detectEol(ev.target.result);
                 currentFilePath = file.name;
                 markSaved();
             };
@@ -356,12 +374,12 @@ window.addEventListener('DOMContentLoaded', async () => {
                     currentFilePath = p;
                 } else return;
             }
-            const res = await window.electronAPI.writeFile(currentFilePath, editor.getMarkdown());
+            const res = await window.electronAPI.writeFile(currentFilePath, getTextForSaving());
             if (!res.ok) { alert(t('save-error') + res.error); return; }
             markSaved();
             addToRecentFiles(currentFilePath);
         } else {
-            const blob = new Blob([editor.getMarkdown()], { type: 'text/markdown' });
+            const blob = new Blob([getTextForSaving()], { type: 'text/markdown' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
@@ -378,6 +396,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         if (!isDirty || confirm(t('confirm-new'))) {
             editor.setMarkdown('');
             currentFilePath = null;
+            fileEol = '\n';
             markSaved();
         }
     });
@@ -508,6 +527,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         if (!isDirty || confirm(t('confirm-discard'))) {
             editor.setMarkdown('');
             currentFilePath = null;
+            fileEol = '\n';
             markSaved();
         }
     });
@@ -616,7 +636,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         if (!currentFilePath) return; // erst nach erstem manuellen Save
         if (!isDirty) return;
         try {
-            const res = await window.electronAPI.writeFile(currentFilePath, editor.getMarkdown());
+            const res = await window.electronAPI.writeFile(currentFilePath, getTextForSaving());
             if (res.ok) markSaved();
             else console.warn('Auto-Save fehlgeschlagen:', res.error);
         } catch (err) {

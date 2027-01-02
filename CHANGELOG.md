@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.4] - 2027-01-02
+
+### Fixed
+- **Saving changed the line endings**: Files with Windows line endings (CRLF) were written back with LF. The editor now remembers what the file used and keeps it, for manual save, auto-save and the web version's download. Files with mixed line endings are saved with the more common one; new documents use LF as before.
+- **Line and column after switching between Markdown and WYSIWYG** could show the old position while the window was in the background, mainly in the web version. The display is now updated as part of the switch.
+
+---
+
 ## [1.4.3] - 2027-01-01
 
 ### Fixed
