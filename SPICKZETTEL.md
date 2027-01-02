@@ -43,6 +43,12 @@ Alles unter `HKCU` → kein Admin nötig, gilt nur für den aktuellen User.
 - `editor.getSelection()` liefert je nach Modus etwas anderes: Markdown `[[zeile, spalte], …]` (**schon ab 1 gezählt**), WYSIWYG ProseMirror-Positionen — das sind **keine** Offsets im Markdown-Text.
 - Deshalb liest `getLineAndColumn()` in `script.js` in beiden Modi direkt das ProseMirror-Dokument. Im WYSIWYG zählen sichtbare Zeilen, nicht Quelltextzeilen.
 
+- Beim Ansichtswechsel aktualisiert `changeMode` die Anzeige direkt. `requestAnimationFrame` reicht dort nicht: In verdeckten Browserfenstern läuft es nur etwa einmal pro Sekunde.
+
+## Zeilenenden (v1.4.4)
+
+- Toast UI kennt intern nur LF. `fileEol` in `script.js` merkt sich beim Öffnen die Art der Datei, `getTextForSaving()` stellt sie beim Speichern wieder her. Jeder neue Speicherweg muss `getTextForSaving()` benutzen, nicht `editor.getMarkdown()`.
+
 ## Tastenkürzel: Toast UI hat eigene (v1.4.3)
 
 - Toast UI belegt u. a. **Strg+S = durchstreichen** und **Strg+O = nummerierte Liste**. Ohne Gegenmaßnahme speichert Strg+S und schreibt zugleich `~~~~` in den Text.
